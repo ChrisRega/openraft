@@ -60,9 +60,22 @@ pub type EntriesStreamResult<C> = Result<EntryOf<C>, io::Error>;
 /// [`RaftLogStorage`]: crate::storage::RaftLogStorage
 /// [`RaftLogStorage::save_vote`]: crate::storage::RaftLogStorage::save_vote
 #[add_async_trait]
+#[since(version = "0.10.3", change = "added optional serial runtime apply prefixes")]
 pub trait RaftLogReader<C>: OptionalSend + OptionalSync + 'static
 where C: RaftTypeConfig
 {
+    /// Opt into serial, bounded runtime apply reads.
+    ///
+    /// When set, the worker reads at most this many whole entries via
+    /// `limited_get_log_entries`, which may return a shorter byte-bounded prefix.
+    /// It finishes applying that prefix before reading another. Snapshot commands
+    /// retain their order relative to all preceding apply ranges.
+    /// The default retains the pipelined worker.
+    #[since(version = "0.10.3")]
+    fn runtime_apply_batch_size(&self) -> Option<std::num::NonZeroU64> {
+        None
+    }
+
     /// Read log entries as a stream, conditional on vote state.
     ///
     /// Returns the log entries in `range` as a stream, but only entries that were read from

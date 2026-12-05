@@ -30,6 +30,7 @@ use crate::type_config::alias::OneshotSenderOf;
 use crate::type_config::alias::SnapshotOf;
 use crate::type_config::async_runtime::mpsc::MpscSender;
 
+mod bounded;
 mod feeder;
 mod range_entries;
 mod work;
@@ -102,6 +103,9 @@ where
     #[tracing::instrument(level = "debug", skip_all, fields(id = %self.id))]
     async fn worker_loop<LR>(self, reader: LR, commands: CommandReceiver<C, SM>) -> Result<(), StorageError<C>>
     where LR: RaftLogReader<C> {
+        if let Some(limit) = reader.runtime_apply_batch_size() {
+            return self.bounded_loop(reader, commands, limit).await;
+        }
         let (work_tx, work_rx) = C::mpsc(WORK_CHANNEL_SIZE);
         let (chunk_tx, chunk_rx) = C::mpsc(CHUNK_CHANNEL_SIZE);
 
